@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0f1115">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meu Treino">
 <title>Meu Treino</title>
 <style>
 :root{
@@ -12,8 +14,11 @@
   --accent:#c6f432;--accent-ink:#13160a;--danger:#ff5d5d;--ok:#3ddc84;--radius:14px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+/* layout de app: só a área central rola; a barra de abas fica sempre embaixo (evita bug do teclado no iPhone) */
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+#scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-top:env(safe-area-inset-top)}
+#bottom{flex:none;position:relative}
 main{max-width:640px;margin:0 auto;padding:16px 14px 24px}
 h1{font-size:26px;margin:6px 0 2px;letter-spacing:-.02em}
 h2{font-size:17px;margin:22px 0 10px}
@@ -30,7 +35,7 @@ h3{margin:0;font-size:16px}
 .btn.block{width:100%;display:block}
 .btn.sm{padding:8px 12px;font-size:13px;border-radius:10px}
 .btn:active{transform:scale(.98)}
-input,textarea,select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+input,textarea,select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px}
 input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
 label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -45,7 +50,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 .stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 
 /* tab bar */
-nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,17,21,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav{background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;max-width:160px;background:none;border:0;color:var(--muted);font:inherit;font-size:11px;padding:10px 0 12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
 nav button svg{width:22px;height:22px}
 nav button.on{color:var(--accent)}
@@ -67,7 +72,7 @@ nav button.on{color:var(--accent)}
 .last{font-size:12px;color:var(--muted);margin-top:2px}
 .note{font-size:12px;color:#c9b56b;margin:-2px 0 6px}
 
-.timer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:10px 12px 10px 20px;display:flex;align-items:center;gap:12px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:30}
+.timer{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 10px);white-space:nowrap;background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:10px 12px 10px 20px;display:flex;align-items:center;gap:12px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:30}
 .timer b{font-size:22px;font-variant-numeric:tabular-nums;min-width:58px}
 .timer button{background:rgba(0,0,0,.12);border:0;border-radius:99px;padding:7px 11px;font:inherit;font-weight:700;color:inherit;cursor:pointer}
 .timer.end{animation:pulse .5s 6 alternate}
@@ -99,10 +104,9 @@ svg.chart{width:100%;height:auto;display:block}
 </style>
 </head>
 <body>
-<div id="sync" style="position:fixed;top:8px;right:12px;font-size:11px;font-weight:600;z-index:25"></div>
-<main id="app"></main>
-<div id="timer-slot"></div>
-<nav id="nav"></nav>
+<div id="sync" style="position:fixed;top:calc(env(safe-area-inset-top) + 6px);right:12px;font-size:11px;font-weight:600;z-index:25"></div>
+<div id="scroll"><main id="app"></main></div>
+<div id="bottom"><div id="timer-slot"></div><nav id="nav"></nav></div>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -237,7 +241,7 @@ const ICONS = {
 };
 const TABS = [['hoje', 'Treinar'], ['treinos', 'Treinos'], ['historico', 'Histórico'], ['progresso', 'Evolução']];
 let tab = 'hoje';
-function go(t) { tab = t; render(); window.scrollTo(0, 0); }
+function go(t) { tab = t; render(); $('#scroll').scrollTop = 0; }
 function renderNav() {
   $('#nav').innerHTML = TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')">${ICONS[k]}${l}</button>`).join('');
 }
